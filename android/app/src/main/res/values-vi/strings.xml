@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Screen Hub</string>
+    <string name="waiting">Đang chờ máy Mac\n\n1. Bật gỡ lỗi USB\n2. Cắm cáp vào máy Mac\n3. Mở Screen Hub trên máy Mac</string>
+    <string name="connecting">Đã kết nối. Đang chờ hình…</string>
+    <string name="replaced">Một điện thoại khác đang làm màn hình.\nChạm để kết nối lại.</string>
+</resources>

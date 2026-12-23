@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Screen Hub</string>
+    <string name="waiting">Waiting for your Mac\n\n1. Turn on USB debugging\n2. Plug the cable into your Mac\n3. Open Screen Hub on the Mac</string>
+    <string name="connecting">Connected. Waiting for the picture…</string>
+    <string name="replaced">Another phone is now the display.\nTap to connect again.</string>
+</resources>

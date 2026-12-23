@@ -1,4 +1,5 @@
 #import "SHVirtualDisplay.h"
+#import <unistd.h>
 
 // Private CoreGraphics interfaces: only the parts used here.
 @interface CGVirtualDisplayDescriptor : NSObject
@@ -81,7 +82,27 @@
         NSLog(@"CGVirtualDisplay failed: %@", exception);
         return nil;
     }
+    // macOS starts in the sharpest mode, which has tiny text.
+    if (hiDPI && ![self selectModeWithWidth:pixelsWide / 2 pixelsWide:pixelsWide]) {
+        NSLog(@"No HiDPI mode for %ux%u", pixelsWide, pixelsHigh);
+    }
     return self;
+}
+
+- (BOOL)selectModeWithWidth:(size_t)width pixelsWide:(size_t)pixelsWide {
+    NSDictionary *options = @{(__bridge NSString *)kCGDisplayShowDuplicateLowResolutionModes : @YES};
+    // The modes of a new display take a moment to appear.
+    for (int attempt = 0; attempt < 40; attempt++) {
+        NSArray *modes = CFBridgingRelease(CGDisplayCopyAllDisplayModes(self.displayID, (__bridge CFDictionaryRef)options));
+        for (id item in modes) {
+            CGDisplayModeRef mode = (__bridge CGDisplayModeRef)item;
+            if (CGDisplayModeGetWidth(mode) == width && CGDisplayModeGetPixelWidth(mode) == pixelsWide) {
+                return CGDisplaySetDisplayMode(self.displayID, mode, NULL) == kCGErrorSuccess;
+            }
+        }
+        usleep(50000);
+    }
+    return NO;
 }
 
 - (CGDirectDisplayID)displayID {

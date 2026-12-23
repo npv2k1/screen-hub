@@ -42,9 +42,10 @@ final class StreamSession: NSObject, SCStreamOutput, SCStreamDelegate {
         self.sizing = sizing
         self.queue = queue
         self.encoder = encoder
-        injector = InputInjector(displayID: display.displayID)
         let scale = hiDPI ? 2 : 1
-        gestures = GestureMapper(size: CGSize(width: sizing.pixelsWide / scale, height: sizing.pixelsHigh / scale))
+        let size = CGSize(width: sizing.pixelsWide / scale, height: sizing.pixelsHigh / scale)
+        injector = InputInjector(displayID: display.displayID, size: size)
+        gestures = GestureMapper(size: size)
     }
 
     func start() {

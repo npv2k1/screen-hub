@@ -4,10 +4,13 @@ import ScreenHubCore
 /// Posts mouse events on one display. Without the Accessibility permission macOS ignores them.
 final class InputInjector {
     private let displayID: CGDirectDisplayID
+    private let size: CGSize
     private let source = CGEventSource(stateID: .hidSystemState)
 
-    init(displayID: CGDirectDisplayID) {
+    /// `size` is the space of the incoming points.
+    init(displayID: CGDirectDisplayID, size: CGSize) {
         self.displayID = displayID
+        self.size = size
     }
 
     func perform(_ action: GestureAction) {
@@ -32,9 +35,11 @@ final class InputInjector {
     }
 
     private func mouse(_ type: CGEventType, at p: CGPoint, button: CGMouseButton = .left, clicks: Int = 0) {
-        // Read every time, because the user may rearrange the displays.
+        // Read every time, because the user may move the display or change its resolution.
         let bounds = CGDisplayBounds(displayID)
-        let location = CGPoint(x: min(bounds.minX + p.x, bounds.maxX - 1), y: min(bounds.minY + p.y, bounds.maxY - 1))
+        let location = CGPoint(
+            x: min(bounds.minX + p.x / size.width * bounds.width, bounds.maxX - 1),
+            y: min(bounds.minY + p.y / size.height * bounds.height, bounds.maxY - 1))
         guard let event = CGEvent(mouseEventSource: source, mouseType: type, mouseCursorPosition: location, mouseButton: button) else { return }
         event.setIntegerValueField(.mouseEventClickState, value: Int64(clicks))
         event.post(tap: .cghidEventTap)

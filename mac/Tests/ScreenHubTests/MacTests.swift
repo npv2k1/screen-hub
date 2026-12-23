@@ -65,14 +65,7 @@ final class MacTests: XCTestCase {
         else { throw XCTSkip("No virtual display on this machine") }
         XCTAssertNotEqual(display.displayID, 0)
         let deadline = Date().addingTimeInterval(5)
-        while CGDisplayBounds(display.displayID).width == 0, Date() < deadline { usleep(100_000) }
-        for _ in 0..<4 {
-            let id = display.displayID
-            print("DIAG bounds", CGDisplayBounds(id), "current", CGDisplayCopyDisplayMode(id).map { "\($0.width)x\($0.height)/\($0.pixelWidth)x\($0.pixelHeight)" } ?? "nil")
-            let all = CGDisplayCopyAllDisplayModes(id, [kCGDisplayShowDuplicateLowResolutionModes: true] as CFDictionary) as? [CGDisplayMode] ?? []
-            print("DIAG modes", all.map { "\($0.width)x\($0.height)/\($0.pixelWidth)x\($0.pixelHeight)@\($0.refreshRate)" })
-            Thread.sleep(forTimeInterval: 1)
-        }
+        while CGDisplayBounds(display.displayID).width != 1170, Date() < deadline { usleep(100_000) }
         XCTAssertEqual(CGDisplayBounds(display.displayID).size, CGSize(width: 1170, height: 540))
     }
 }

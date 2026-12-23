@@ -24,4 +24,9 @@ jobs:
       - name: Publish
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release create "$GITHUB_REF_NAME" ScreenHub-mac.zip ScreenHub-android.apk --repo "$GITHUB_REPOSITORY" --verify-tag --generate-notes
+          GH_REPO: ${{ github.repository }}
+        run: |
+          # A tag made on the Releases page already has a release.
+          gh release view "$GITHUB_REF_NAME" > /dev/null 2>&1 ||
+            gh release create "$GITHUB_REF_NAME" --verify-tag --generate-notes
+          gh release upload "$GITHUB_REF_NAME" ScreenHub-mac.zip ScreenHub-android.apk --clobber

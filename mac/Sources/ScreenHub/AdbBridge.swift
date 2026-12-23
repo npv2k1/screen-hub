@@ -21,6 +21,8 @@ final class AdbBridge {
     private var autoOpen: Bool
     private var paused = false
     private var opened: Set<String> = []
+    private var withoutApp: Set<String> = []
+    private var lastReported: AdbStatus?
 
     init(token: String, autoOpen: Bool) {
         self.token = token
@@ -58,19 +60,24 @@ final class AdbBridge {
         let devices = AdbDevice.parse(run(adb, ["devices"]))
         let ready = devices.filter(\.isReady).map(\.serial)
         opened.formIntersection(ready)
+        withoutApp.formIntersection(ready)
         guard !ready.isEmpty else {
             return report(devices.contains { $0.state == "unauthorized" } ? .unauthorized : .noDevice)
         }
-        var appMissing = false
         for serial in ready {
             // The rule is lost when the cable or the adb server restarts. Setting it again is harmless.
             _ = run(adb, ["-s", serial, "reverse", "tcp:\(Wire.port)", "tcp:\(Wire.port)"])
             guard shouldOpen(serial) else { continue }
-            opened.insert(serial)
             let output = run(adb, ["-s", serial, "shell", "am", "start", "-n", Self.activity, "--es", "token", token])
-            if output.contains("does not exist") { appMissing = true }
+            // Without the app, try again at the next poll, so that it opens once it is installed.
+            if output.contains("does not exist") {
+                withoutApp.insert(serial)
+            } else {
+                withoutApp.remove(serial)
+                opened.insert(serial)
+            }
         }
-        report(appMissing ? .appMissing : .ready(count: ready.count))
+        report(!withoutApp.isEmpty ? .appMissing : .ready(count: ready.count))
     }
 
     private func findAdb() -> String? {
@@ -96,11 +103,7 @@ final class AdbBridge {
         return String(decoding: output, as: UTF8.self)
     }
 
-    private var lastReported: AdbStatus?
-
     private func report(_ status: AdbStatus) {
-        // "App missing" stays until something changes, not only for the poll that found it.
-        if lastReported == .appMissing, case .ready = status { return }
         guard status != lastReported else { return }
         lastReported = status
         DispatchQueue.main.async { self.onStatus?(status) }

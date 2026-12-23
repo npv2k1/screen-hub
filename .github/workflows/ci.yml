@@ -14,8 +14,8 @@ concurrency:
   cancel-in-progress: ${{ github.ref_type != 'tag' }}
 
 jobs:
-  mac:
-    name: Mac app
+  mac-test:
+    name: Mac tests
     # Branches of this repository already ran on push.
     if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name != github.repository
     runs-on: macos-15
@@ -25,8 +25,18 @@ jobs:
         working-directory: mac
     steps:
       - uses: actions/checkout@v7
-      - name: Test
-        run: swift test
+      - run: swift test
+
+  mac:
+    name: Mac app
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name != github.repository
+    runs-on: macos-15
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: mac
+    steps:
+      - uses: actions/checkout@v7
       - name: Build app
         run: |
           if [[ "$GITHUB_REF_TYPE" == tag ]]; then export VERSION="${GITHUB_REF_NAME#v}"; fi

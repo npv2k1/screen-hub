@@ -43,6 +43,8 @@ class ProtocolTest {
 
         val error = read(vectors["error"]!!) as Protocol.HostMessage.Error
         assertEquals(2 to "wrong token", error.code to error.message)
+
+        assertEquals(Protocol.HostMessage.KeepAwake, read(vectors["keep_awake"]!!))
     }
 
     @Test

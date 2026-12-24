@@ -39,7 +39,7 @@ final class MacTests: XCTestCase {
         let host = Host(token: "right", hiDPI: true)
         host.start()
         // HELLO with the token "wrong". The host refuses it before it looks at the screen size.
-        let hello: [UInt8] = [1, 0, 1] + [UInt8](repeating: 0, count: 14) + [5] + Array("wrong".utf8) + [0]
+        let hello: [UInt8] = [1, 0, UInt8(Wire.version)] + [UInt8](repeating: 0, count: 14) + [5] + Array("wrong".utf8) + [0]
         let frame = Data([0, 0, 0, UInt8(hello.count)] + hello)
 
         let connection = NWConnection(host: "127.0.0.1", port: NWEndpoint.Port(rawValue: Wire.port)!, using: .tcp)
@@ -57,15 +57,16 @@ final class MacTests: XCTestCase {
         withExtendedLifetime(host) {}
     }
 
-    /// Catches a macOS version that changed the private API.
+    /// Catches a macOS version that changed the private API. Only one display per test run: without
+    /// NSApp.run(), as here, macOS does not report the modes of a second one.
     func testCreatesVirtualDisplay() throws {
         guard let display = SHVirtualDisplay(
-            name: "Test", pixelsWide: 2340, pixelsHigh: 1080, sizeInMillimeters: CGSize(width: 150, height: 70),
+            name: "Test", pixelsWide: 2560, pixelsHigh: 1600, sizeInMillimeters: CGSize(width: 249, height: 156),
             refreshRate: 60, hiDPI: true, serialNumber: 1)
         else { throw XCTSkip("No virtual display on this machine") }
         XCTAssertNotEqual(display.displayID, 0)
         let deadline = Date().addingTimeInterval(5)
-        while CGDisplayBounds(display.displayID).width != 1170, Date() < deadline { usleep(100_000) }
-        XCTAssertEqual(CGDisplayBounds(display.displayID).size, CGSize(width: 1170, height: 540))
+        while CGDisplayBounds(display.displayID).width != 1280, Date() < deadline { usleep(100_000) }
+        XCTAssertEqual(CGDisplayBounds(display.displayID).size, CGSize(width: 1280, height: 800))
     }
 }

@@ -2,7 +2,7 @@ import Foundation
 
 /// Wire format. See protocol/PROTOCOL.md; protocol/vectors.txt pins it for both apps.
 public enum Wire {
-    public static let version: UInt16 = 1
+    public static let version: UInt16 = 2
     public static let port: UInt16 = 38470
     /// Clients only send small messages, so anything larger is a broken or hostile peer.
     public static let maxClientPayload = 4096
@@ -98,6 +98,8 @@ public enum HostMessage: Equatable {
     case config(width: Int, height: Int, parameterSets: Data)
     case video(keyframe: Bool, ptsUs: UInt64, annexB: Data)
     case error(HostErrorCode, String)
+    /// Carries nothing. See `KeepAwake`.
+    case keepAwake
 
     /// The complete frame, length prefix included.
     public func encoded() -> Data {
@@ -118,6 +120,8 @@ public enum HostMessage: Equatable {
             body.append(0x83)
             body.append(code.rawValue)
             body.append(Data(message.utf8))
+        case .keepAwake:
+            body.append(0x84)
         }
         var frame = Data(capacity: body.count + 4)
         frame.append(bigEndian: UInt32(body.count))

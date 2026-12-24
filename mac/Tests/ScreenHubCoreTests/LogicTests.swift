@@ -25,6 +25,32 @@ final class FlowControllerTests: XCTestCase {
         flow.didDrop(ptsUs: 2)
         XCTAssertTrue(flow.canSend(now: 2))
     }
+
+    func testAllowsMoreForDecodersThatHoldFrames() {
+        var flow = FlowController(maxInFlight: 2, stalledMaxInFlight: 4, timeout: 1)
+        // One frame left over when the picture stops is not a stall.
+        flow.didSend(ptsUs: 1, now: 0)
+        XCTAssertTrue(flow.canSend(now: 2))
+        XCTAssertEqual(flow.maxInFlight, 2)
+        flow.didSend(ptsUs: 2, now: 2)
+        flow.didSend(ptsUs: 3, now: 2)
+        XCTAssertFalse(flow.canSend(now: 2.5))
+        XCTAssertTrue(flow.canSend(now: 3.1))
+        XCTAssertEqual(flow.maxInFlight, 4)
+    }
+}
+
+final class KeepAwakeTests: XCTestCase {
+    func testFillsGapsUntilNothingChanges() {
+        var keepAwake = KeepAwake()
+        XCTAssertFalse(keepAwake.isDue(now: 0))
+        keepAwake.didChange(now: 1)
+        XCTAssertTrue(keepAwake.isDue(now: 1))
+        keepAwake.didSend(now: 1)
+        XCTAssertFalse(keepAwake.isDue(now: 1.01))
+        XCTAssertTrue(keepAwake.isDue(now: 1.02))
+        XCTAssertFalse(keepAwake.isDue(now: 11))
+    }
 }
 
 final class DisplaySizingTests: XCTestCase {
@@ -35,8 +61,9 @@ final class DisplaySizingTests: XCTestCase {
     func testFitsScreens() {
         XCTAssertEqual(size(2340, 1080), [2340, 1080])
         XCTAssertEqual(size(1080, 2340), [1080, 2340])
-        XCTAssertEqual(size(3088, 1440), [2316, 1080])
-        XCTAssertEqual(size(2560, 1600), [1728, 1080])
+        XCTAssertEqual(size(3088, 1440), [2560, 1192])
+        XCTAssertEqual(size(2560, 1600), [2560, 1600])
+        XCTAssertEqual(size(2960, 1848), [2560, 1600])
         XCTAssertEqual(size(1277, 803), [1276, 804])
     }
 

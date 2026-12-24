@@ -25,6 +25,7 @@ final class StreamSession: NSObject, SCStreamOutput, SCStreamDelegate {
     private var stopped = false
 
     private var flow = FlowController()
+    private var keepAwake = KeepAwake()
     private var latest: (buffer: CVPixelBuffer, ptsUs: UInt64)?
     private var latestIsUnsent = false
     private var repeats = 0
@@ -51,7 +52,7 @@ final class StreamSession: NSObject, SCStreamOutput, SCStreamDelegate {
     func start() {
         findDisplay(attemptsLeft: 20)
         let timer = DispatchSource.makeTimerSource(queue: queue)
-        timer.schedule(deadline: .now(), repeating: .milliseconds(50))
+        timer.schedule(deadline: .now(), repeating: KeepAwake.interval)
         timer.setEventHandler { [weak self] in self?.tick() }
         timer.resume()
         self.timer = timer
@@ -73,6 +74,7 @@ final class StreamSession: NSObject, SCStreamOutput, SCStreamDelegate {
         case .hello:
             break
         case let .touch(cancelled, touches):
+            keepAwake.didChange(now: Self.now())
             gestures.update(touches: touches, cancelled: cancelled, now: Self.now()).forEach(injector.perform)
         case let .ack(ptsUs):
             flow.didAck(ptsUs: ptsUs)
@@ -143,6 +145,7 @@ final class StreamSession: NSObject, SCStreamOutput, SCStreamDelegate {
         latest = (buffer, UInt64(max(0, CMSampleBufferGetPresentationTimeStamp(sample).seconds) * 1_000_000))
         latestIsUnsent = true
         repeats = 0
+        keepAwake.didChange(now: Self.now())
         encodeLatest()
     }
 
@@ -159,6 +162,10 @@ final class StreamSession: NSObject, SCStreamOutput, SCStreamDelegate {
             still.ptsUs = UInt64(Self.now() * 1_000_000)
             latest = still
             encodeLatest()
+        }
+        if keepAwake.isDue(now: Self.now()) {
+            client.send(.keepAwake)
+            keepAwake.didSend(now: Self.now())
         }
     }
 
@@ -183,6 +190,7 @@ final class StreamSession: NSObject, SCStreamOutput, SCStreamDelegate {
             client.send(.config(width: sizing.pixelsWide, height: sizing.pixelsHigh, parameterSets: sets))
         }
         client.send(.video(keyframe: frame.keyframe, ptsUs: ptsUs, annexB: frame.annexB))
+        keepAwake.didSend(now: Self.now())
     }
 
     private func reportLatency(since ptsUs: UInt64) {

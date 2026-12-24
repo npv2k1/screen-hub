@@ -21,7 +21,7 @@ final class ProtocolTests: XCTestCase {
 
     func testDecodesClientVectors() throws {
         XCTAssertEqual(try decode("hello"), .hello(Hello(
-            version: 1, width: 2340, height: 1080, densityDpi: 420, refreshHz: 120, token: "abc123", deviceName: "Máy A")))
+            version: 2, width: 2340, height: 1080, densityDpi: 420, refreshHz: 120, token: "abc123", deviceName: "Máy A")))
         XCTAssertEqual(try decode("touch"), .touch(cancelled: false, touches: [
             Touch(id: 0, x: 0, y: 1), Touch(id: 3, x: 0.2, y: 0.4),
         ]))
@@ -35,6 +35,7 @@ final class ProtocolTests: XCTestCase {
         XCTAssertEqual(HostMessage.video(keyframe: true, ptsUs: 1_234_567_890_123, annexB: Data([0, 0, 0, 1, 0x65, 0x88, 0x84])).encoded(),
                        Self.vectors["video"])
         XCTAssertEqual(HostMessage.error(.badToken, "wrong token").encoded(), Self.vectors["error"])
+        XCTAssertEqual(HostMessage.keepAwake.encoded(), Self.vectors["keep_awake"])
     }
 
     func testReaderHandlesSplitAndJoinedFrames() throws {

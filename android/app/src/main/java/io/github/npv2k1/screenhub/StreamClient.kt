@@ -111,6 +111,7 @@ class StreamClient(
                         )
                     }
                     is Protocol.HostMessage.Video -> decoder?.decode(message)
+                    Protocol.HostMessage.KeepAwake -> Unit
                     is Protocol.HostMessage.Error ->
                         return if (message.code == Protocol.ERROR_REPLACED) State.Replaced else State.Refused(message.message)
                 }

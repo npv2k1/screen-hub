@@ -2,6 +2,7 @@ package io.github.npv2k1.screenhub
 
 import android.media.MediaCodec
 import android.media.MediaCodecInfo
+import android.media.MediaCodecList
 import android.media.MediaFormat
 import android.os.Build
 import android.view.Surface
@@ -16,7 +17,7 @@ class VideoDecoder(
     private val onRendered: (ptsUs: Long) -> Unit,
     private val onFailure: () -> Unit,
 ) : AutoCloseable {
-    private val codec = MediaCodec.createDecoderByType(MediaFormat.MIMETYPE_VIDEO_AVC)
+    private val codec = createDecoder(config.width, config.height)
 
     @Volatile
     private var running = true
@@ -26,6 +27,11 @@ class VideoDecoder(
         try {
             val format = MediaFormat.createVideoFormat(MediaFormat.MIMETYPE_VIDEO_AVC, config.width, config.height)
             format.setInteger(MediaFormat.KEY_PRIORITY, 0)
+            // Twice the frame rate, so that the decoder does not take a whole frame's time for each.
+            format.setInteger(MediaFormat.KEY_OPERATING_RATE, 120)
+            // Frames are never reordered, but Qualcomm decoders hold some back in case they are.
+            // Other decoders ignore this key.
+            format.setInteger("vendor.qti-ext-dec-picture-order.enable", 1)
             format.setInteger(MediaFormat.KEY_MAX_INPUT_SIZE, config.width * config.height)
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R &&
                 codec.codecInfo.getCapabilitiesForType(MediaFormat.MIMETYPE_VIDEO_AVC)
@@ -73,7 +79,9 @@ class VideoDecoder(
                     index = newer
                     pts = info.presentationTimeUs
                 }
-                codec.releaseOutputBuffer(index, true)
+                // With the current time, Android shows only the newest frame at each screen refresh.
+                // Without it, frames that arrive faster than that queue up.
+                codec.releaseOutputBuffer(index, System.nanoTime())
                 onRendered(pts)
             }
         } catch (_: IllegalStateException) {
@@ -86,5 +94,23 @@ class VideoDecoder(
         running = false
         output.join()
         codec.release()
+    }
+
+    private companion object {
+        /** Some phones have a separate low-latency decoder, which is not the default one. */
+        fun createDecoder(width: Int, height: Int): MediaCodec {
+            val type = MediaFormat.MIMETYPE_VIDEO_AVC
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                val lowLatency = MediaCodecList(MediaCodecList.REGULAR_CODECS).codecInfos.firstOrNull { info ->
+                    !info.isEncoder && info.isHardwareAccelerated && type in info.supportedTypes &&
+                        info.getCapabilitiesForType(type).run {
+                            isFeatureSupported(MediaCodecInfo.CodecCapabilities.FEATURE_LowLatency) &&
+                                videoCapabilities?.isSizeSupported(width, height) == true
+                        }
+                }
+                if (lowLatency != null) return MediaCodec.createByCodecName(lowLatency.name)
+            }
+            return MediaCodec.createDecoderByType(type)
+        }
     }
 }

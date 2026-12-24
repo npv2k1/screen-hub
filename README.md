@@ -55,7 +55,7 @@ CGVirtualDisplay → ScreenCaptureKit → VideoToolbox H.264 ─┐
 CGEvent mouse   ←  gestures  ←─────────────────────────────┘                     └─ touches, frame acks
 ```
 
-- The phone reports its screen, and the Mac creates a virtual display of that shape (up to 1080 pixels on the short side).
+- The phone reports its screen, and the Mac creates a virtual display of that shape (up to 2560×1600).
 - Frames are skipped *before* encoding when the phone falls behind, so delay does not build up.
 - The port is open on the Mac itself only, and a client needs a secret token that the phone gets over adb.
 

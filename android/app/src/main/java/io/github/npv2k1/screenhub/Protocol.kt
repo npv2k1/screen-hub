@@ -8,7 +8,7 @@ import java.nio.ByteBuffer
 
 /** Wire format. See protocol/PROTOCOL.md; protocol/vectors.txt pins it for both apps. */
 object Protocol {
-    const val VERSION = 1
+    const val VERSION = 2
     const val PORT = 38470
     const val ERROR_REPLACED = 5
     private const val MAX_PAYLOAD = 16 * 1024 * 1024
@@ -21,6 +21,8 @@ object Protocol {
         /** [data] starts at its position. */
         class Video(val keyframe: Boolean, val ptsUs: Long, val data: ByteBuffer) : HostMessage
         class Error(val code: Int, val message: String) : HostMessage
+        /** Only keeps Wi-Fi awake. */
+        data object KeepAwake : HostMessage
     }
 
     fun hello(width: Int, height: Int, densityDpi: Int, refreshHz: Int, token: String, deviceName: String) = frame(0x01) {
@@ -56,6 +58,7 @@ object Protocol {
                 0x81 -> HostMessage.Config(body.getInt(), body.getInt(), ByteArray(body.remaining()).also(body::get))
                 0x82 -> HostMessage.Video(body.get().toInt() and 1 != 0, body.getLong(), body)
                 0x83 -> HostMessage.Error(body.get().toInt() and 0xFF, Charsets.UTF_8.decode(body).toString())
+                0x84 -> HostMessage.KeepAwake
                 else -> throw IOException("Unknown message type $type")
             }
         } catch (e: java.nio.BufferUnderflowException) {

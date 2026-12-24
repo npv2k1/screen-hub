@@ -82,9 +82,9 @@
         NSLog(@"CGVirtualDisplay failed: %@", exception);
         return nil;
     }
-    // macOS starts in the sharpest mode, which has tiny text.
-    if (hiDPI && ![self selectModeWithWidth:pixelsWide / 2 pixelsWide:pixelsWide]) {
-        NSLog(@"No HiDPI mode for %ux%u", pixelsWide, pixelsHigh);
+    // macOS picks a mode by itself, which may have the wrong text size or fewer pixels.
+    if (![self selectModeWithWidth:pixelsWide / (hiDPI ? 2 : 1) pixelsWide:pixelsWide]) {
+        NSLog(@"No %s mode for %ux%u", hiDPI ? "HiDPI" : "full-size", pixelsWide, pixelsHigh);
     }
     return self;
 }

@@ -3,10 +3,11 @@
 [![CI](https://github.com/npv2k1/screen-hub/actions/workflows/ci.yml/badge.svg)](https://github.com/npv2k1/screen-hub/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 
-Use an Android phone or tablet as a touch second display for your Mac, over USB. No account, no cloud.
+Use an Android phone or tablet as a touch second display for your Mac, over USB or Wi-Fi. No account, no cloud.
 
-> **Status: early.** Tests and builds pass in CI, but the apps have not been tried together on real
-> hardware yet, and the 50 ms latency goal has not been measured.
+> **Status: early.** Tried on one pair of devices so far: a MacBook Pro (M1 Max) and an HONOR Pad 10
+> at 2560×1600 and 60 Hz. A frame took about 45 ms from capture until the tablet had decoded it, and
+> about 20 ms more to show.
 
 ## Set up
 
@@ -32,6 +33,31 @@ The phone then opens Screen Hub by itself when you plug it in. Arrange the new d
 
 The menu bar icon shows the state and the latency, from capture on the Mac until the phone has
 decoded the frame. Turn off **Larger Text (HiDPI)** there for more space and smaller text.
+
+## Use it over Wi-Fi
+
+You need Android 11 or later, and both devices on the same network. Set up over USB first, so that
+the phone already trusts the Mac.
+
+1. On the phone, turn on **Developer options → Wireless debugging**, then unplug the cable.
+2. adb finds the phone by itself after a few seconds, and Screen Hub opens on it.
+
+If nothing happens, run `adb devices`. When the phone is not listed, connect to the address and port
+that the **Wireless debugging** screen shows. The port changes each time you turn it on:
+
+```sh
+adb connect 192.168.1.20:37123
+```
+
+| Error | What to do |
+|---|---|
+| `No route to host` | macOS probably blocks adb. Allow your terminal in **System Settings → Privacy & Security → Local Network**, then run `adb kill-server` and connect again |
+| `Connection refused` | Wireless debugging is off, or the port has changed |
+
+- Moving pictures are about as fast as over USB. The first change after a pause can take longer.
+- It uses more battery, because Screen Hub keeps the phone's Wi-Fi awake while you work.
+- With the cable plugged in as well, either connection may be used.
+- Turn wireless debugging off on networks you do not trust.
 
 ## Build
 
@@ -65,7 +91,7 @@ Details: [protocol](protocol/PROTOCOL.md) and [contributing](CONTRIBUTING.md).
 
 - macOS has no public API for virtual displays. `CGVirtualDisplay` is private, so a macOS update may break it.
 - One phone at a time, and phones only in landscape.
-- Not there yet: Wi-Fi, HEVC, pen pressure, sound, use without USB debugging (Android Open Accessory).
+- Not there yet: Wi-Fi without adb, HEVC, pen pressure, sound, use without USB debugging (Android Open Accessory).
 
 ## Alternatives
 

@@ -1,7 +1,18 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">Screen Hub</string>
-    <string name="waiting">Đang chờ máy Mac\n\n1. Bật gỡ lỗi USB\n2. Cắm cáp vào máy Mac\n3. Mở Screen Hub trên máy Mac</string>
+    <string name="waiting">Đang chờ máy Mac\n\nQua Wi-Fi: mở Screen Hub trên máy Mac, chọn “Pair over Wi-Fi (QR Code)…”, rồi chạm Quét mã QR.\n\nHoặc kết nối qua USB khi đã bật gỡ lỗi USB.</string>
+    <string name="waiting_wifi">Đang kết nối tới %1$s qua Wi-Fi…\n\nHãy đảm bảo hai thiết bị cùng mạng và Screen Hub đang mở trên máy Mac.</string>
     <string name="connecting">Đã kết nối. Đang chờ hình…</string>
     <string name="replaced">Một điện thoại khác đang làm màn hình.\nChạm để kết nối lại.</string>
+    <string name="cert_mismatch">Chứng chỉ bảo mật của máy Mac đã thay đổi.\nVui lòng quét lại mã QR để ghép đôi lại.</string>
+    <string name="scan_qr">Quét mã QR</string>
+    <string name="pair_another_mac">Ghép đôi máy Mac khác</string>
+    <string name="forget_mac">Quên máy Mac</string>
+    <string name="scan_qr_hint">Hướng camera vào mã QR trong Screen Hub trên máy Mac</string>
+    <string name="scan_qr_invalid">Đây không phải mã ghép đôi của Screen Hub</string>
+    <string name="camera_permission_needed">Cần quyền camera để quét mã QR ghép đôi</string>
+    <string name="camera_unavailable">Thiết bị không có camera khả dụng</string>
+    <string name="camera_retry">Cấp quyền camera</string>
+    <string name="cancel">Huỷ</string>
 </resources>

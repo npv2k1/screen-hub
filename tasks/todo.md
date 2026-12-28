@@ -10,6 +10,6 @@
 
 # Later
 
-- Wi-Fi with Bonjour (needs encryption, unlike loopback)
-- Android Open Accessory, so that USB debugging is not needed
-- HEVC, pen pressure, portrait, mirror mode as a fallback if the private API breaks
+- [x] Wi-Fi with Bonjour, QR pairing, and pinned TLS (no adb required)
+- [ ] Android Open Accessory, so that USB debugging is not needed over cable
+- [ ] HEVC, pen pressure, portrait, mirror mode as a fallback if the private API breaks

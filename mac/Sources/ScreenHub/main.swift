@@ -6,6 +6,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private let menu = NSMenu()
     private var host: Host!
     private var adb: AdbBridge!
+    private var tlsIdentity: TlsIdentity?
+    private var lanPort: UInt16?
+    private var token = ""
+    private lazy var pairingWindow = PairingWindow()
     private var hostStatus = HostStatus.waiting
     private var adbStatus = AdbStatus.noDevice
     private var latency: Double?
@@ -16,10 +20,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         menu.autoenablesItems = false
         statusItem.menu = menu
 
-        let token = Settings.token()
-        host = Host(token: token, hiDPI: Settings.hiDPI)
+        token = Settings.token()
+        tlsIdentity = TlsIdentity.loadOrCreate()
+        host = Host(token: token, hiDPI: Settings.hiDPI, tlsIdentity: tlsIdentity)
         host.onStatus = { [weak self] in self?.update(host: $0) }
         host.onLatency = { [weak self] in self?.latency = $0 }
+        host.onLanState = { [weak self] in self?.lanPort = $0 }
         adb = AdbBridge(token: token, autoOpen: Settings.autoOpen)
         adb.onStatus = { [weak self] in self?.adbStatus = $0 }
 
@@ -34,7 +40,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private func update(host status: HostStatus) {
         hostStatus = status
         latency = nil
-        if case .connected = status { adb.setPaused(true) } else { adb.setPaused(false) }
+        if case .connected = status {
+            adb.setPaused(true)
+            pairingWindow.close()
+        } else {
+            adb.setPaused(false)
+        }
         updateIcon()
     }
 
@@ -60,6 +71,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             add("Allow Accessibility for Touch…", #selector(openAccessibility))
         }
         menu.addItem(.separator())
+        let pairItem = NSMenuItem(title: "Pair over Wi-Fi (QR Code)…", action: #selector(showPairingQR), keyEquivalent: "")
+        pairItem.target = self
+        pairItem.isEnabled = tlsIdentity != nil && lanPort != nil
+        menu.addItem(pairItem)
+        menu.addItem(.separator())
         add("Open on Phone", #selector(openOnPhone))
         add("Open When Plugged In", #selector(toggleAutoOpen), on: Settings.autoOpen)
         add("Larger Text (HiDPI)", #selector(toggleHiDPI), on: Settings.hiDPI)
@@ -83,13 +99,24 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             return [message]
         case .waiting:
             switch adbStatus {
-            case .adbMissing: return ["adb not found", "Run: brew install android-platform-tools"]
-            case .noDevice: return ["Plug in a phone with USB debugging on"]
             case .unauthorized: return ["Allow USB debugging on the phone"]
             case .appMissing: return ["Install the Screen Hub app on the phone"]
             case .ready: return ["Phone found. Open Screen Hub on it"]
+            case .adbMissing, .noDevice:
+                if lanPort != nil {
+                    return ["Waiting on Wi-Fi (no USB needed)", "Choose “Pair over Wi-Fi (QR Code)…” to link a device"]
+                }
+                if adbStatus == .adbMissing {
+                    return ["adb not found", "Run: brew install android-platform-tools"]
+                }
+                return ["Plug in a phone with USB debugging on"]
             }
         }
+    }
+
+    @objc private func showPairingQR() {
+        guard let tlsIdentity, let lanPort else { return }
+        pairingWindow.show(token: token, fingerprint: tlsIdentity.fingerprint, port: lanPort)
     }
 
     @objc private func openOnPhone() { adb.openOnPhones() }

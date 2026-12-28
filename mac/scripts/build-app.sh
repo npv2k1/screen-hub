@@ -28,6 +28,11 @@ cat > "$app/Contents/Info.plist" <<PLIST
     <key>CFBundleVersion</key><string>$version</string>
     <key>LSMinimumSystemVersion</key><string>14.0</string>
     <key>LSUIElement</key><true/>
+    <key>NSLocalNetworkUsageDescription</key><string>Screen Hub streams your virtual display to paired Android devices on your local Wi-Fi network.</string>
+    <key>NSBonjourServices</key>
+    <array>
+        <string>_screenhub._tcp</string>
+    </array>
     <key>NSHumanReadableCopyright</key><string>MIT License</string>
 </dict>
 </plist>

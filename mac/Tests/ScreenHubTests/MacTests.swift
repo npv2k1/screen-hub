@@ -1,7 +1,9 @@
 import CoreVideo
+import CryptoKit
 import CVirtualDisplay
 import Network
 import ScreenHubCore
+import Security
 import XCTest
 @testable import ScreenHub
 
@@ -68,5 +70,59 @@ final class MacTests: XCTestCase {
         let deadline = Date().addingTimeInterval(5)
         while CGDisplayBounds(display.displayID).width != 1280, Date() < deadline { usleep(100_000) }
         XCTAssertEqual(CGDisplayBounds(display.displayID).size, CGSize(width: 1280, height: 800))
+    }
+
+    func testLanTlsHandshakeAndWrongToken() throws {
+        let tempDir = FileManager.default.temporaryDirectory.appendingPathComponent("screenhub-tls-\(UUID().uuidString)", isDirectory: true)
+        defer { try? FileManager.default.removeItem(at: tempDir) }
+
+        let identity = try XCTUnwrap(TlsIdentity.loadOrCreate(in: tempDir))
+        XCTAssertEqual(identity.fingerprint.count, 64)
+        let reloaded = try XCTUnwrap(TlsIdentity.loadOrCreate(in: tempDir))
+        XCTAssertEqual(reloaded.fingerprint, identity.fingerprint)
+
+        let host = Host(token: "right", hiDPI: true, tlsIdentity: identity)
+        let ready = expectation(description: "LAN TLS listener ready")
+        var boundPort: UInt16?
+        host.onLanState = { port in
+            if let port, boundPort == nil {
+                boundPort = port
+                ready.fulfill()
+            }
+        }
+        host.start()
+        wait(for: [ready], timeout: 10)
+        let port = try XCTUnwrap(boundPort)
+
+        let tls = NWProtocolTLS.Options()
+        sec_protocol_options_set_verify_block(tls.securityProtocolOptions, { _, trust, complete in
+            let secTrust = sec_trust_copy_ref(trust).takeRetainedValue()
+            guard let chain = SecTrustCopyCertificateChain(secTrust) as? [SecCertificate],
+                  let leaf = chain.first
+            else {
+                complete(false)
+                return
+            }
+            let der = SecCertificateCopyData(leaf) as Data
+            let actual = SHA256.hash(data: der).map { String(format: "%02x", $0) }.joined()
+            complete(actual == identity.fingerprint)
+        }, .global())
+
+        let params = NWParameters(tls: tls, tcp: NWProtocolTCP.Options())
+        let connection = NWConnection(host: "127.0.0.1", port: NWEndpoint.Port(rawValue: port)!, using: params)
+        defer { connection.cancel() }
+
+        let hello: [UInt8] = [1, 0, UInt8(Wire.version)] + [UInt8](repeating: 0, count: 14) + [5] + Array("wrong".utf8) + [0]
+        let frame = Data([0, 0, 0, UInt8(hello.count)] + hello)
+
+        let refused = expectation(description: "error message over TLS")
+        connection.send(content: frame, completion: .contentProcessed { _ in })
+        connection.receive(minimumIncompleteLength: 6, maximumLength: 1024) { data, _, _, _ in
+            XCTAssertEqual(data.map { Array($0[4..<6]) }, [0x83, HostErrorCode.badToken.rawValue])
+            refused.fulfill()
+        }
+        connection.start(queue: .global())
+        wait(for: [refused], timeout: 10)
+        withExtendedLifetime(host) {}
     }
 }

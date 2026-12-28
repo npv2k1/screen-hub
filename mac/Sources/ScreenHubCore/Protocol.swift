@@ -4,6 +4,8 @@ import Foundation
 public enum Wire {
     public static let version: UInt16 = 2
     public static let port: UInt16 = 38470
+    public static let tlsPort: UInt16 = 38471
+    public static let bonjourType = "_screenhub._tcp"
     /// Clients only send small messages, so anything larger is a broken or hostile peer.
     public static let maxClientPayload = 4096
 }

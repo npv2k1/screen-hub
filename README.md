@@ -9,20 +9,21 @@ Use an Android phone or tablet as a touch second display for your Mac, over USB 
 > at 2560×1600 and 60 Hz. A frame took about 45 ms from capture until the tablet had decoded it, and
 > about 20 ms more to show.
 
-## Set up
+## Set up over Wi-Fi (no adb required)
 
-You need macOS 14 or later, Android 8 or later, and a USB data cable.
+You need macOS 14 or later, Android 8 or later, and both devices on the same Wi-Fi network.
 
-1. Install adb on the Mac: `brew install android-platform-tools`
-2. On the phone, turn on **Developer options → USB debugging** and plug it in. Allow the Mac.
-3. Get both apps from [Releases](https://github.com/npv2k1/screen-hub/releases), or build them (below).
-4. Phone: `adb install ScreenHub-android.apk`
-5. Mac: unzip, move **Screen Hub** to Applications, then allow it to open, because it is not notarized:
+1. Get both apps from [Releases](https://github.com/npv2k1/screen-hub/releases), or build them (below).
+2. Install `ScreenHub-android.apk` on your phone or tablet.
+3. Mac: unzip, move **Screen Hub** to Applications, then allow it to open, because it is not notarized:
    `xattr -dr com.apple.quarantine "/Applications/Screen Hub.app"`
-6. Open it and allow **Screen Recording** (the picture) and **Accessibility** (touch). Restart the app.
+4. Open Screen Hub on the Mac and allow **Screen Recording** (the picture), **Accessibility** (touch), and **Local Network** (Wi-Fi). Restart the app if prompted.
+5. Click the Screen Hub menu bar icon → **Pair over Wi-Fi (QR Code)…**
+6. Open Screen Hub on Android, tap **Scan QR Code**, and scan the QR code on the Mac.
 
-The phone then opens Screen Hub by itself when you plug it in. Arrange the new display in
-**System Settings → Displays**, like any other.
+After pairing once, opening Screen Hub on both devices on the same Wi-Fi connects automatically — even if your Mac's IP address changes (via Bonjour/NSD). All traffic is encrypted with TLS 1.2+ pinned to your Mac's certificate fingerprint.
+
+Arrange the new display in **System Settings → Displays**, like any other.
 
 | Touch | Mouse |
 |---|---|
@@ -34,30 +35,17 @@ The phone then opens Screen Hub by itself when you plug it in. Arrange the new d
 The menu bar icon shows the state and the latency, from capture on the Mac until the phone has
 decoded the frame. Turn off **Larger Text (HiDPI)** there for more space and smaller text.
 
-## Use it over Wi-Fi
+## Use it over USB (adb)
 
-You need Android 11 or later, and both devices on the same network. Set up over USB first, so that
-the phone already trusts the Mac.
+You can also use a USB data cable with **Developer options → USB debugging** enabled:
 
-1. On the phone, turn on **Developer options → Wireless debugging**, then unplug the cable.
-2. adb finds the phone by itself after a few seconds, and Screen Hub opens on it.
+1. Install adb on the Mac: `brew install android-platform-tools`
+2. Turn on **USB debugging** on the phone, plug it in, and allow the Mac.
+3. When Screen Hub is running on both devices, the phone connects over `adb reverse` automatically and prefers USB while plugged in.
 
-If nothing happens, run `adb devices`. When the phone is not listed, connect to the address and port
-that the **Wireless debugging** screen shows. The port changes each time you turn it on:
-
-```sh
-adb connect 192.168.1.20:37123
-```
-
-| Error | What to do |
-|---|---|
-| `No route to host` | macOS probably blocks adb. Allow your terminal in **System Settings → Privacy & Security → Local Network**, then run `adb kill-server` and connect again |
-| `Connection refused` | Wireless debugging is off, or the port has changed |
-
-- Moving pictures are about as fast as over USB. The first change after a pause can take longer.
-- It uses more battery, because Screen Hub keeps the phone's Wi-Fi awake while you work.
-- With the cable plugged in as well, either connection may be used.
-- Turn wireless debugging off on networks you do not trust.
+- Moving pictures are about as fast over Wi-Fi as over USB. The first change after a pause can take longer.
+- It uses more battery over Wi-Fi, because Screen Hub keeps the phone's Wi-Fi awake while you work.
+- If the Mac's certificate changes, Android asks you to re-scan the QR code.
 
 ## Build
 
@@ -75,15 +63,16 @@ code-signing certificate in Keychain Access and pass its name: `CODESIGN_IDENTIT
 ## How it works
 
 ```
-Mac                                                        Android
+Mac                                                                   Android
 CGVirtualDisplay → ScreenCaptureKit → VideoToolbox H.264 ─┐
-                                                          ├ TCP over adb reverse ┬→ MediaCodec → SurfaceView
-CGEvent mouse   ←  gestures  ←─────────────────────────────┘                     └─ touches, frame acks
+                                                          ├ TLS + Bonjour (Wi-Fi) ─┬→ MediaCodec → SurfaceView
+CGEvent mouse   ←  gestures  ←────────────────────────────┴ TCP over adb reverse ──┘ └─ touches, frame acks
 ```
 
 - The phone reports its screen, and the Mac creates a virtual display of that shape (up to 2560×1600).
 - Frames are skipped *before* encoding when the phone falls behind, so delay does not build up.
-- The port is open on the Mac itself only, and a client needs a secret token that the phone gets over adb.
+- Over Wi-Fi, the connection uses TLS 1.2+ pinned to the SHA-256 fingerprint from the QR code, plus a secret token.
+- Over USB, the loopback port is open on the Mac itself only, and the client gets the secret token over adb.
 
 Details: [protocol](protocol/PROTOCOL.md) and [contributing](CONTRIBUTING.md).
 
@@ -91,7 +80,7 @@ Details: [protocol](protocol/PROTOCOL.md) and [contributing](CONTRIBUTING.md).
 
 - macOS has no public API for virtual displays. `CGVirtualDisplay` is private, so a macOS update may break it.
 - One phone at a time, and phones only in landscape.
-- Not there yet: Wi-Fi without adb, HEVC, pen pressure, sound, use without USB debugging (Android Open Accessory).
+- Not there yet: USB without debugging (Android Open Accessory), HEVC, pen pressure, sound.
 
 ## Alternatives
 

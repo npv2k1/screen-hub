@@ -155,3 +155,70 @@ final class GestureMapperTests: XCTestCase {
         XCTAssertEqual(send([]), [.rightClick(p(150, 100))])
     }
 }
+
+final class PairingTests: XCTestCase {
+    private let fingerprint = String(repeating: "a1b2c3d4", count: 8)
+    private let token = String(repeating: "0f", count: 32)
+
+    func testRoundTripsUnicodeAndSpecialCharacters() {
+        let info = PairingInfo(
+            host: "192.168.1.20",
+            port: Wire.tlsPort,
+            token: token,
+            fingerprint: fingerprint.uppercased(),
+            name: "MacBook của Nam & Co? =+"
+        )
+        let uri = info.uri()
+        XCTAssertTrue(uri.hasPrefix("screenhub://pair?v=1&"))
+        let parsed = PairingInfo.parse(uri)
+        XCTAssertEqual(parsed, info)
+        XCTAssertEqual(parsed?.fingerprint, fingerprint)
+        XCTAssertEqual(parsed?.fingerprintPrefix, "a1b2c3d4a1b2c3d4")
+    }
+
+    func testTruncatesLongUTF8NamesCleanly() {
+        let longName = String(repeating: "ế", count: 30) // 3 bytes each = 90 bytes
+        let info = PairingInfo(host: "10.0.0.5", port: 38471, token: token, fingerprint: fingerprint, name: longName)
+        XCTAssertLessThanOrEqual(info.name.utf8.count, PairingInfo.maxNameUTF8Bytes)
+        XCTAssertEqual(info.name.count, 16)
+        XCTAssertEqual(PairingInfo.parse(info.uri()), info)
+    }
+
+    func testDefaultsMissingNameToMac() {
+        let raw = "screenhub://pair?v=1&h=192.168.0.10&p=38471&t=\(token)&f=\(fingerprint.uppercased())"
+        let parsed = PairingInfo.parse(raw)
+        XCTAssertEqual(parsed?.name, "Mac")
+        XCTAssertEqual(parsed?.fingerprint, fingerprint)
+    }
+
+    func testRejectsMalformedURIs() {
+        let validBase = "screenhub://pair?v=1&h=192.168.1.2&p=38471&t=\(token)&f=\(fingerprint)"
+        XCTAssertNotNil(PairingInfo.parse(validBase))
+        XCTAssertNil(PairingInfo.parse("http://pair?v=1&h=192.168.1.2&p=38471&t=\(token)&f=\(fingerprint)"))
+        XCTAssertNil(PairingInfo.parse("screenhub://other?v=1&h=192.168.1.2&p=38471&t=\(token)&f=\(fingerprint)"))
+        XCTAssertNil(PairingInfo.parse("screenhub://pair?v=2&h=192.168.1.2&p=38471&t=\(token)&f=\(fingerprint)"))
+        XCTAssertNil(PairingInfo.parse("screenhub://pair?v=1&h=&p=38471&t=\(token)&f=\(fingerprint)"))
+        XCTAssertNil(PairingInfo.parse("screenhub://pair?v=1&h=192.168.1.2&p=0&t=\(token)&f=\(fingerprint)"))
+        XCTAssertNil(PairingInfo.parse("screenhub://pair?v=1&h=192.168.1.2&p=70000&t=\(token)&f=\(fingerprint)"))
+        XCTAssertNil(PairingInfo.parse("screenhub://pair?v=1&h=192.168.1.2&p=38471&t=&f=\(fingerprint)"))
+        XCTAssertNil(PairingInfo.parse("screenhub://pair?v=1&h=192.168.1.2&p=38471&t=\(token)&f=abcd"))
+        XCTAssertNil(PairingInfo.parse("screenhub://pair?v=1&h=192.168.1.2&p=38471&t=\(token)&f=\(String(repeating: "z", count: 64))"))
+    }
+
+    func testSelectsBestLanAddress() {
+        let candidates: [(interface: String, address: String)] = [
+            ("lo0", "127.0.0.1"),
+            ("utun3", "10.8.0.2"),
+            ("awdl0", "192.168.2.5"),
+            ("en0", "169.254.10.20"),
+            ("bridge100", "192.168.64.1"),
+            ("en5", "172.20.10.3"),
+            ("en0", "192.168.1.25"),
+        ]
+        XCTAssertEqual(PairingInfo.selectLanAddress(candidates), "192.168.1.25")
+        XCTAssertEqual(PairingInfo.selectLanAddress([("utun0", "10.0.0.1"), ("bridge100", "192.168.64.1")]), "192.168.64.1")
+        XCTAssertEqual(PairingInfo.selectLanAddress([("en1", "10.0.1.9"), ("bridge100", "192.168.64.1")]), "10.0.1.9")
+        XCTAssertNil(PairingInfo.selectLanAddress([("lo0", "127.0.0.1"), ("utun0", "10.0.0.2"), ("en0", "169.254.1.2")]))
+    }
+}
+

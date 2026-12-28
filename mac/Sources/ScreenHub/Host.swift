@@ -17,6 +17,8 @@ final class Host {
 
     var onStatus: ((HostStatus) -> Void)?
     var onLatency: ((Double) -> Void)?
+    /// Bound TLS port for direct Wi-Fi connections, or `nil` when the LAN listener is unavailable.
+    var onLanState: ((UInt16?) -> Void)?
 
     private struct DisplayKey: Equatable {
         var device: String
@@ -25,21 +27,36 @@ final class Host {
     }
 
     private let token: String
+    private let tlsIdentity: TlsIdentity?
     private let queue = DispatchQueue(label: "screenhub.session", qos: .userInteractive)
     private var listener: NWListener?
+    private var lanListener: NWListener?
+    private var lanPort: UInt16?
     private var hiDPI: Bool
     private var pending: [ObjectIdentifier: ClientConnection] = [:]
     private var active: (client: ClientConnection, session: StreamSession)?
     private var display: (key: DisplayKey, display: SHVirtualDisplay)?
     private var displayRelease: DispatchWorkItem?
 
-    init(token: String, hiDPI: Bool) {
+    init(token: String, hiDPI: Bool, tlsIdentity: TlsIdentity? = nil) {
         self.token = token
         self.hiDPI = hiDPI
+        self.tlsIdentity = tlsIdentity
+    }
+
+    deinit {
+        listener?.cancel()
+        lanListener?.cancel()
+        displayRelease?.cancel()
     }
 
     func start() {
-        queue.async { self.listen() }
+        queue.async {
+            self.listen()
+            if let identity = self.tlsIdentity {
+                self.listenLan(identity: identity, port: NWEndpoint.Port(rawValue: Wire.tlsPort))
+            }
+        }
     }
 
     /// Disconnects the phone, which comes back by itself and gets a display with the new setting.
@@ -81,6 +98,58 @@ final class Host {
         }
     }
 
+    private func listenLan(identity: TlsIdentity, port: NWEndpoint.Port?) {
+        do {
+            let tcp = NWProtocolTCP.Options()
+            tcp.noDelay = true
+            let parameters = NWParameters(tls: identity.tlsOptions(), tcp: tcp)
+            parameters.allowLocalEndpointReuse = true
+
+            let listener = try port.map { try NWListener(using: parameters, on: $0) } ?? NWListener(using: parameters)
+            var txt = NWTXTRecord()
+            txt["fp"] = String(identity.fingerprint.prefix(16))
+            txt["v"] = String(Wire.version)
+            listener.service = NWListener.Service(type: Wire.bonjourType, txtRecord: txt)
+            listener.newConnectionHandler = { [weak self] in self?.accept($0) }
+            listener.stateUpdateHandler = { [weak self, weak listener] state in
+                guard let self, let listener, self.lanListener === listener else { return }
+                switch state {
+                case .ready:
+                    let bound = listener.port?.rawValue
+                    self.lanPort = bound
+                    self.reportLan(bound)
+                case .failed:
+                    self.lanListenerFailed(identity: identity, triedSpecificPort: port != nil)
+                default:
+                    break
+                }
+            }
+            lanListener = listener
+            listener.start(queue: queue)
+        } catch {
+            lanListenerFailed(identity: identity, triedSpecificPort: port != nil)
+        }
+    }
+
+    private func lanListenerFailed(identity: TlsIdentity, triedSpecificPort: Bool) {
+        lanListener?.cancel()
+        lanListener = nil
+        lanPort = nil
+        reportLan(nil)
+        if triedSpecificPort {
+            // Fall back to an OS-assigned port if the default TLS port is occupied.
+            queue.async { [weak self] in
+                guard let self, self.lanListener == nil else { return }
+                self.listenLan(identity: identity, port: nil)
+            }
+            return
+        }
+        queue.asyncAfter(deadline: .now() + 5) { [weak self] in
+            guard let self, self.lanListener == nil else { return }
+            self.listenLan(identity: identity, port: NWEndpoint.Port(rawValue: Wire.tlsPort))
+        }
+    }
+
     private func accept(_ connection: NWConnection) {
         let client = ClientConnection(connection, queue: queue)
         let id = ObjectIdentifier(client)
@@ -100,7 +169,7 @@ final class Host {
             return client.close(with: .badVersion, "Install the same version of Screen Hub on the phone and the Mac")
         }
         guard Self.constantTimeEqual(hello.token, token) else {
-            return client.close(with: .badToken, "Choose “Open on Phone” in Screen Hub on the Mac to pair")
+            return client.close(with: .badToken, "Scan the QR code in Screen Hub on the Mac to pair")
         }
         guard let sizing = DisplaySizing(screenWidth: hello.width, screenHeight: hello.height) else { return client.close() }
 
@@ -157,6 +226,10 @@ final class Host {
 
     private func report(_ status: HostStatus) {
         DispatchQueue.main.async { self.onStatus?(status) }
+    }
+
+    private func reportLan(_ port: UInt16?) {
+        DispatchQueue.main.async { self.onLanState?(port) }
     }
 
     private static func constantTimeEqual(_ a: String, _ b: String) -> Bool {

@@ -1,7 +1,15 @@
 # Screen Hub protocol, version 2
 
-One TCP connection. The Mac listens on `127.0.0.1:38470`; the phone reaches it through
-`adb reverse tcp:38470 tcp:38470`. All integers are big-endian.
+One TCP connection. The same framing runs over two listeners:
+
+- **USB (adb):** The Mac listens on `127.0.0.1:38470` (plaintext); the phone reaches it through
+  `adb reverse tcp:38470 tcp:38470`.
+- **Wi-Fi (no adb):** The Mac listens on port `38471` (or an OS-assigned fallback port if busy)
+  with **TLS 1.2+** using a persistent self-signed ECDSA P-256 certificate, and advertises
+  `_screenhub._tcp` via Bonjour with TXT records `fp` (first 16 lowercase hex chars of the
+  certificate's SHA-256 fingerprint) and `v` (`2`).
+
+All integers are big-endian.
 
 Every message is `u32 length`, then `length` bytes: `u8 type` and the body.
 A string is `u8 length`, then UTF-8.
@@ -39,11 +47,23 @@ or change of the picture. A Wi-Fi lock on the phone did not help on the device t
 Error codes: 1 wrong version, 2 wrong token, 3 no virtual display, 4 screen capture failed,
 5 replaced by another phone.
 
-## Token
+## Pairing & Token
 
-Any program on the Mac can open the port, and a client can see the display and move the mouse. So
-HELLO must carry a random token, which the Mac gives the phone over adb when it opens the app
-(`am start --es token …`). The phone keeps it for later connections.
+Any program on the Mac or device on the Wi-Fi network can open the port, and a client can see the
+display and move the mouse. So HELLO must carry the Mac's random secret token, checked in constant
+time.
+
+- Over **Wi-Fi**, the Mac shows a QR code containing:
+
+  ```
+  screenhub://pair?v=1&h=<ipv4>&p=<port>&t=<token>&f=<sha256_hex>&n=<percent_encoded_name>
+  ```
+
+  The Android app pins the TLS connection to the exact SHA-256 fingerprint `f` of the Mac's leaf
+  certificate and discovers updated IP/port addresses on the LAN via Bonjour (`_screenhub._tcp.`)
+  matching the `fp` TXT prefix.
+- Over **USB (adb)**, the Mac passes the token when it opens the app (`am start --es token …`).
+  The phone keeps both the adb token and the paired Wi-Fi host for later connections.
 
 ## Changing the protocol
 

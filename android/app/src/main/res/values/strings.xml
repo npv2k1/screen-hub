@@ -1,7 +1,18 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">Screen Hub</string>
-    <string name="waiting">Waiting for your Mac\n\n1. Turn on USB debugging\n2. Plug the cable into your Mac\n3. Open Screen Hub on the Mac</string>
+    <string name="waiting">Waiting for your Mac\n\nOver Wi-Fi: open Screen Hub on your Mac, choose “Pair over Wi-Fi (QR Code)…”, and tap Scan QR Code.\n\nOr connect over USB with USB debugging enabled.</string>
+    <string name="waiting_wifi">Connecting to %1$s on Wi-Fi…\n\nMake sure both devices are on the same network and Screen Hub is open on your Mac.</string>
     <string name="connecting">Connected. Waiting for the picture…</string>
     <string name="replaced">Another phone is now the display.\nTap to connect again.</string>
+    <string name="cert_mismatch">This Mac’s security certificate changed.\nPlease scan the QR code again to re-pair.</string>
+    <string name="scan_qr">Scan QR Code</string>
+    <string name="pair_another_mac">Pair Another Mac</string>
+    <string name="forget_mac">Forget Mac</string>
+    <string name="scan_qr_hint">Point the camera at the QR code in Screen Hub on your Mac</string>
+    <string name="scan_qr_invalid">Not a Screen Hub pairing code</string>
+    <string name="camera_permission_needed">Camera permission is needed to scan the pairing QR code</string>
+    <string name="camera_unavailable">Camera is not available on this device</string>
+    <string name="camera_retry">Allow Camera</string>
+    <string name="cancel">Cancel</string>
 </resources>
